@@ -8,6 +8,9 @@ export const PROJECT = "anvisa-mcp";
 // Conector hospedado oficial (servidor da IA.med na AWS, sem garantia de uptime).
 // Desde LOGIN_DESDE pede login com a conta do IA.med (plano Residente ou acima,
 // ou trial ativo), pela mesma regra do app (IAM-51).
+// Conector unico (conteudo, CFM e Anvisa): e o que o botao da pagina abre no Claude.
+export const UNICO_URL = "https://mcp.iamed.cc/iamed/mcp";
+export const UNICO_NOME = "IA.med MCP";
 export const CONNECTOR_URL = "https://mcp.iamed.cc/anvisa/mcp";
 // Lido do journal do serviço: "login ligado" em 26/12/2026.
 export const LOGIN_DESDE = "26/12/2026";
@@ -16,12 +19,12 @@ export const PLANOS_URL = "https://app.iamed.cc/planos";
 // Familia de MCPs da IA.med (6 de 9 sao open source; ans, raciocinio-br e omnisus-ask sao privados; omnisus sem landing). SELF_SLUG marca o atual (some do rodape).
 export const SELF_SLUG = "anvisa";
 export const FAMILY = [
-  { slug: "iamed", nome: "iamed-mcp", url: "https://iamed.cc/mcps/iamed", desc: "Base do IA.med: o que saiu de IA na medicina" },
-  { slug: "anvisa", nome: "anvisa-mcp", url: "https://iamed.cc/mcps/anvisa", desc: "Registro sanitário da Anvisa" },
-  { slug: "radar-cfm", nome: "radar-cfm-mcp", url: "https://iamed.cc/mcps/radar-cfm", desc: "Resoluções do CFM" },
-  { slug: "pcdt", nome: "protocolos-pcdt-mcp", url: "https://iamed.cc/mcps/pcdt", desc: "PCDTs do Ministério da Saúde" },
-  { slug: "ans", nome: "ans-mcp", url: "https://iamed.cc/mcps/ans", desc: "TUSS e operadoras da ANS" },
-  { slug: "raciocinio-br", nome: "raciocinio-br-mcp", url: "https://iamed.cc/mcps/raciocinio-br", desc: "Raciocínio clínico avaliado (experimento)" },
-  { slug: "revisor-notas", nome: "revisor-notas-mcp", url: "https://iamed.cc/mcps/revisor-notas", desc: "Revisão de notas SOAP" },
-  { slug: "radar-papers", nome: "radar-papers-mcp", url: "https://iamed.cc/mcps/radar-papers", desc: "Monitor de PubMed e medRxiv" },
+  { slug: "iamed", nome: "Base da IA.med", url: "https://iamed.cc/mcps/iamed", desc: "O que saiu de IA na medicina" },
+  { slug: "anvisa", nome: "Anvisa", url: "https://iamed.cc/mcps/anvisa", desc: "Registro de medicamentos e dispositivos" },
+  { slug: "radar-cfm", nome: "CFM", url: "https://iamed.cc/mcps/radar-cfm", desc: "Resoluções do CFM" },
+  { slug: "pcdt", nome: "PCDTs do Ministério da Saúde", url: "https://iamed.cc/mcps/pcdt", desc: "Protocolos com a citação do trecho" },
+  { slug: "ans", nome: "ANS", url: "https://iamed.cc/mcps/ans", desc: "TUSS e operadoras da ANS" },
+  { slug: "raciocinio-br", nome: "Raciocínio clínico", url: "https://iamed.cc/mcps/raciocinio-br", desc: "Raciocínio clínico avaliado (experimento)" },
+  { slug: "revisor-notas", nome: "Revisor de notas", url: "https://iamed.cc/mcps/revisor-notas", desc: "Revisão de notas SOAP" },
+  { slug: "radar-papers", nome: "Radar de papers", url: "https://iamed.cc/mcps/radar-papers", desc: "Monitor de PubMed e medRxiv" },
 ];
