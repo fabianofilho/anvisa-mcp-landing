@@ -10,9 +10,9 @@ Página estática, sem backend e sem coleta de dados de visitante.
 ## Stack
 
 - [Astro](https://astro.build) (saída estática)
-- [Tailwind CSS](https://tailwindcss.com) via `@astrojs/tailwind`
+- CSS puro em `src/styles/global.css`, copiado do estilo de iamed.cc/mcps
 - Realce de código com Shiki (build-time, componente `Code` do Astro)
-- Sem framework de UI no cliente; JavaScript mínimo (apenas o botão de copiar código)
+- Sem framework de UI no cliente; JavaScript mínimo (copiar endereço e o cartão de exemplo)
 
 ## Rodar localmente
 
@@ -22,6 +22,9 @@ npm run dev
 ```
 
 A página abre em `http://localhost:4321/mcps/anvisa` (o `base` é `/mcps/anvisa`).
+
+O cartão de exemplo usa `/mcps/cartoes/`, que mora no repositório do site: no `npm run dev` ele fica
+vazio e só aparece com o `dist/` servido junto com o site.
 
 ## Build
 
@@ -48,11 +51,9 @@ cp -r dist ../medicina-ia.github.io/mcps/anvisa
 ## Notas
 
 - O repositório do projeto `anvisa-mcp` é público, então os links de GitHub funcionam.
-- As assinaturas e os exemplos de retorno das tools são os da v0.1.0 do
-  `anvisa-mcp` (`RespostaMedicamentos`, `RespostaSaMD`), tirados de saídas reais
-  de 24/09/2026.
-- Números da base (63 MB; 101.082 dispositivos, 32.798 medicamentos, 370 vereditos de SaMD) e
-  113 testes: lidos em 12/10/2026, conforme o estado da família de MCPs IA.med nessa data.
+- As assinaturas das tools são as da v0.1.0 do `anvisa-mcp`. O exemplo do topo é a resposta
+  gravada em `mcps/cartoes/exemplos.json`, no repositório do site.
+- Números da base (63 MB; 101.082 dispositivos, 32.798 medicamentos, 370 vereditos de SaMD): lidos em 12/10/2026, conforme o estado da família de MCPs IA.med nessa data.
 - A classificação de SaMD com IA é heurística, não um fato regulatório oficial.
 
 ## Licença

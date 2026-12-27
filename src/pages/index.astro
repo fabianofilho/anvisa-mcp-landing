@@ -1,28 +1,186 @@
 ---
+import { Code } from "astro:components";
 import Layout from "../layouts/Layout.astro";
-import Hero from "../components/Hero.astro";
-import Problema from "../components/Problema.astro";
-import ComoFunciona from "../components/ComoFunciona.astro";
-import Tools from "../components/Tools.astro";
-import Base from "../components/Base.astro";
-import Modos from "../components/Modos.astro";
-import ComoRodar from "../components/ComoRodar.astro";
-import Footer from "../components/Footer.astro";
+import Icone from "../components/Icone.astro";
+import Copiar from "../components/Copiar.astro";
+import Cartao from "../components/Cartao.astro";
+import { CONNECTOR_URL, FAMILY, GITHUB_URL, LICENSE, PLANOS_URL, PROJECT, SELF_SLUG, UNICO_NOME, UNICO_URL } from "../consts";
 
-const title = "anvisa-mcp: consulta regulatória da Anvisa para agentes de IA";
-const description =
-  "Servidor MCP open source para consulta regulatória da Anvisa: status de registro de medicamentos e detecção heurística de SaMD com IA, pelo conector hospedado ou instalado na sua máquina. Um projeto IA.med.";
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const conectar = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(UNICO_NOME)}&connectorUrl=${encodeURIComponent(UNICO_URL)}`;
+const irmaos = FAMILY.filter((m) => m.slug !== SELF_SLUG);
+
+const perguntas = [
+  { titulo: "O registro está ativo?", texto: "Busca pelo nome comercial, pelo princípio ativo ou pelo número do registro. Mostra se está ativo ou inativo e quando vence.", exemplo: "O registro do Dipbe está ativo na Anvisa?" },
+  { titulo: "Quem é a empresa?", texto: "Cada registro traz a empresa detentora e a categoria, como similar ou genérico.", exemplo: "Quais empresas têm registro de dipirona?" },
+  { titulo: "Este aparelho usa IA?", texto: "Lista dispositivos de classe III e IV registrados no período que você pedir, com uma estimativa de quais usam inteligência artificial.", exemplo: "Que softwares médicos registrados no último ano podem usar IA?" },
+];
+
+const leitura = [
+  { t: "Olhe a data da coleta", d: "A base é copiada dos arquivos abertos da Anvisa uma vez por dia, de madrugada. Toda resposta diz quando, e avisa se a última coleta passou de 48 horas." },
+  { t: "Uma busca pode trazer centenas de registros", d: "Cada empresa e apresentação tem o seu. Para saber quantos existem, use o total informado, não o tamanho da lista." },
+  { t: "Uso de IA é estimativa, não registro", d: "A Anvisa não publica esse campo. Um modelo de linguagem deduz pelo nome e pelo fabricante, e pode errar. Quando não há análise, a resposta diz que não se sabe, o que é diferente de não usar IA." },
+  { t: "Não achar não quer dizer que não existe", d: "Se a busca vier vazia, confira no portal da Anvisa antes de concluir. É lá que está o registro oficial." },
+];
+
+const faq = [
+  { p: "Preciso pagar?", r: `Pede login com a conta da IA.med, no plano Residente ou acima, ou no período de teste. Pelo ${UNICO_NOME}, a conta gratuita já consulta o conteúdo da IA.med, mas não a Anvisa.` },
+  { p: "Posso colocar dados de pacientes?", r: "Não. O que você consulta passa por um servidor da IA.med. O código não registra os termos, mas não inclua nome, documento nem qualquer dado que identifique alguém." },
+  { p: "Serve para decidir a conduta?", r: "Não. É ferramenta de pesquisa: não é dispositivo médico, não é apoio à decisão clínica e não substitui o julgamento clínico nem a consulta ao registro oficial." },
+  { p: "Fica sempre no ar?", r: "Não há garantia. Pode sair do ar ou mudar de endereço sem aviso. Se você depende dele, rode a sua cópia." },
+  { p: "Existe limite de uso?", r: "Pelo conector só da Anvisa, 60 requisições por minuto por conta, 600 por origem e 1.200 no total. Cada consulta traz até 200 resultados." },
+];
+
+const instalar = `# Python 3.12+ e uv
+git clone ${GITHUB_URL}.git
+cd anvisa-mcp
+uv sync
+cp .env.example .env       # QWEN_ENDPOINT e QWEN_MODEL do seu LLM local
+
+uv run anvisa-cli llm      # deve imprimir a resposta do modelo
+uv run anvisa-cli sync     # ~1 min: baixa os dois CSVs
+uv run anvisa-cli schema   # contagens da base
+uv run anvisa-cli classificar --dias 365`;
+
+const ligar = `claude mcp add anvisa --scope user \\
+  -e DUCKDB_PATH=/caminho/para/anvisa-mcp/data/anvisa.duckdb \\
+  -e QWEN_ENDPOINT=http://127.0.0.1:8080/v1 \\
+  -e QWEN_MODEL=local-model \\
+  -- uv --directory /caminho/para/anvisa-mcp run anvisa-mcp`;
+
+const hospedar = `# escuta só no loopback; exponha por proxy com TLS ou túnel
+TRANSPORTE=streamable-http HTTP_HOST=127.0.0.1 HTTP_PORTA=8000 uv run anvisa-mcp
+
+# declare o nome público (senão responde 421)
+HTTP_HOSTS_PUBLICOS=mcp.exemplo.ts.net
+
+# a coleta roda fora do servidor, e só nela o LLM entra
+uv run anvisa-cli sync --publicar --classificar --dias-classificacao 3650`;
+
+const assinaturas = `consultar_status_medicamento(
+    termo: str,
+    limite: int = 20,            # 1 a 200
+) -> RespostaMedicamentos
+
+buscar_samd_recentes(
+    dias: int = 90,              # 1 a 3650
+    apenas_com_ia: bool = True,
+    apenas_software: bool = True,
+    limite: int = 50,            # 1 a 200
+) -> RespostaSaMD`;
+
+const title = "Anvisa no Claude: consulte o registro de medicamentos | IA.med";
+const description = "Pergunte ao Claude se um medicamento tem registro ativo na Anvisa, quando vence e de quem é, e quais dispositivos médicos podem usar IA. Um conector da IA.med.";
 ---
 
 <Layout title={title} description={description}>
-  <main>
-    <Hero />
-    <Problema />
-    <ComoFunciona />
-    <Tools />
-    <Base />
-    <Modos />
-    <ComoRodar />
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/"><img src="/logo.png" alt="" width="34" height="34" /><span>IA.med</span></a>
+      <nav aria-label="Navegação principal"><a href="#perguntar">O que perguntar</a><a href="#como-conectar">Como conectar</a><a href="#perguntas">Dúvidas</a><a href="#tecnico">Para programar</a></nav>
+      <a class="button primary header-cta" href={conectar} target="_blank" rel="noopener">Conectar ao Claude <Icone nome="ne" t={16} /></a>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <div class="container topo"><a class="voltar" href="/mcps"><Icone nome="dir" t={15} /> Todos os conectores</a></div>
+    <section class="hero container" aria-labelledby="titulo">
+      <div>
+        <div class="fonte"><span class="mcp-icon-frame"><img src={`${base}/icone.svg`} alt="" width="44" height="44" /></span><div class="eyebrow">Conector Anvisa</div></div>
+        <h1 id="titulo">O registro da Anvisa <em>na sua conversa</em> com o Claude.</h1>
+        <p class="hero-description">Pergunte em português se um medicamento tem registro ativo, quando vence e de que empresa é. A resposta vem com o número do registro e a data da coleta, para você conferir.</p>
+        <div class="hero-actions"><a class="button primary" href={conectar} target="_blank" rel="noopener">Conectar ao Claude <Icone nome="ne" /></a><a class="button secondary" href="#como-conectar">Ver como funciona <Icone nome="dir" /></a></div>
+        <p class="hero-support"><Icone nome="cadeado" t={18} /><span>Pede a conta da IA.med, <a class="passo-link" href={PLANOS_URL}>plano Residente ou acima</a>, ou o período de teste.</span></p>
+      </div>
+      <Cartao nome="anvisa-registro" titulo="Cartão da Anvisa" pergunta="E a dipirona na Anvisa?" />
+    </section>
+
+    <section class="section container" id="perguntar">
+      <div class="section-heading"><div><div class="eyebrow">O que perguntar</div><h2>Três perguntas <em>para começar.</em></h2></div></div>
+      <ul class="cartoes">{perguntas.map((q) => <li><h3>{q.titulo}</h3><p>{q.texto}</p><p class="pergunta">{q.exemplo}</p></li>)}</ul>
+    </section>
+
+    <section class="section leitura" id="leitura">
+      <div class="container">
+        <div class="section-heading"><div><div class="eyebrow">Como ler a resposta</div><h2>O que ela diz, <em>e o que não diz.</em></h2></div></div>
+        <dl>{leitura.map((l) => <div><dt>{l.t}</dt><dd>{l.d}</dd></div>)}</dl>
+      </div>
+    </section>
+
+    <section class="section container" id="como-conectar">
+      <div class="section-heading"><div><div class="eyebrow">Como conectar</div><h2>Do link à <em>primeira pergunta.</em></h2></div></div>
+      <ol class="steps">
+        <li><span class="step-number" aria-hidden="true">1</span><h3>Toque em <a class="passo-link" href={conectar} target="_blank" rel="noopener">Conectar ao Claude</a>. Ele abre com o {UNICO_NOME} preenchido: Anvisa, CFM e conteúdo no mesmo conector.</h3></li>
+        <li><span class="step-number" aria-hidden="true">2</span><h3>No Claude, confira, adicione e entre com a sua conta da IA.med.</h3></li>
+        <li><span class="step-number" aria-hidden="true">3</span><h3>Abra uma conversa nova e pergunte. A resposta vem com o cartão.</h3></li>
+      </ol>
+      <div class="tecnico">
+        <details class="code-details">
+          <summary><Icone nome="plug" t={18} /> O botão não abriu <Icone nome="baixo" class="chevron" /></summary>
+          <div class="code-details-body"><p>No Claude, abra Configurações, Conectores, e escolha adicionar conector personalizado. Cole o endereço abaixo. Em conta de equipe ou empresa, quem adiciona é o administrador.</p><Copiar texto={UNICO_URL} /></div>
+        </details>
+        <details class="code-details" id="conector">
+          <summary><Icone nome="plug" t={18} /> Quero só a Anvisa <Icone nome="baixo" class="chevron" /></summary>
+          <div class="code-details-body"><p>Este endereço traz apenas a Anvisa, com o mesmo login e o mesmo plano. A conta gratuita do Claude aceita um conector personalizado, então nela vale mais o {UNICO_NOME}.</p><Copiar texto={CONNECTOR_URL} /></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="section faq-section" id="perguntas">
+      <div class="container faq-layout">
+        <div><div class="eyebrow">Dúvidas</div><h2>Antes de <br /><em>conectar.</em></h2></div>
+        <div class="faq-list">{faq.map((f) => <details><summary>{f.p}<span class="faq-plus" aria-hidden="true"></span></summary><p>{f.r}</p></details>)}</div>
+      </div>
+    </section>
+
+    <section class="section container" id="tecnico">
+      <div class="section-heading"><div><div class="eyebrow">Para quem programa</div><h2>Código aberto, <em>na sua máquina.</em></h2><p class="section-description"><code>{PROJECT}</code>, licença {LICENSE}. <a class="passo-link" href={GITHUB_URL} target="_blank" rel="noopener">Ver no GitHub</a></p></div></div>
+      <div class="tecnico">
+        <details class="code-details">
+          <summary><Icone nome="term" t={18} /> Conectar pelo Claude Code <Icone nome="baixo" class="chevron" /></summary>
+          <div class="code-details-body"><Copiar texto={`claude mcp add --transport http anvisa ${CONNECTOR_URL}`} rotulo="Copiar comando" /></div>
+        </details>
+        <details class="code-details">
+          <summary><Icone nome="term" t={18} /> Instalar no computador <Icone nome="baixo" class="chevron" /></summary>
+          <div class="code-details-body">
+            <p>Não pede conta. Você aponta para o seu LLM (llama.cpp, Ollama ou LM Studio, com API compatível com a da OpenAI) e monta a sua base: o repositório não a traz pronta.</p>
+            <div class="bloco"><Code code={instalar} lang="bash" theme="github-dark" /></div>
+            <p>Para ligar ao Claude Code, com caminhos absolutos:</p>
+            <div class="bloco"><Code code={ligar} lang="bash" theme="github-dark" /></div>
+            <p>Os termos consultados ficam na sua máquina, e o texto dos registros vai só para o LLM que você configurou. Só saem dela os pedidos a dados.anvisa.gov.br, para baixar os CSVs públicos. Sem telemetria.</p>
+          </div>
+        </details>
+        <details class="code-details">
+          <summary><Icone nome="term" t={18} /> Hospedar a sua instância <Icone nome="baixo" class="chevron" /></summary>
+          <div class="code-details-body">
+            <div class="bloco"><Code code={hospedar} lang="bash" theme="github-dark" /></div>
+            <p>Com um conector lendo a mesma base, use sempre <code>--publicar</code>: a CLI monta a base ao lado e troca por rename. <code>--reclassificar</code> refaz os vereditos gravados antes da checagem de evidência.</p>
+          </div>
+        </details>
+        <details class="code-details">
+          <summary><Icone nome="term" t={18} /> Ferramentas, base e limites conhecidos <Icone nome="baixo" class="chevron" /></summary>
+          <div class="code-details-body">
+            <div class="bloco"><Code code={assinaturas} lang="python" theme="github-dark" /></div>
+            <p>As duas só leem. O veredito de IA traz confiança, justificativa e <code>origem</code> (<code>llm</code>, <code>cache</code>, <code>nao_classificado</code> ou <code>indisponivel</code>). O conector hospedado não classifica na hora: serve o que a coleta diária gravou.</p>
+            <p>Base lida em 12/10/2026: 101.082 registros de dispositivo, 32.798 de medicamento e 370 vereditos, num arquivo DuckDB de 63 MB.</p>
+            <p>Limites encontrados na mesma data: a coluna <code>situacao</code> dos dispositivos traz datas em parte das linhas, com causa não investigada; e, dos 560 registros de dispositivo que o TUSS cita, 368 constam desta base. O motivo não está nos dados, então não conclua que os outros foram cancelados.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="section container" id="outros">
+      <div class="section-heading"><div><div class="eyebrow">Da mesma família</div><h2>Outras <em>fontes.</em></h2></div></div>
+      <ul class="irmaos">{irmaos.map((m) => <li><a href={m.url.replace("https://iamed.cc", "")}>{m.nome}<span>{m.desc}</span></a></li>)}</ul>
+    </section>
   </main>
-  <Footer />
+
+  <footer class="site-footer container">
+    <div class="footer-top">
+      <div class="footer-brand"><a class="brand" href="/"><img src="/logo.png" alt="" width="34" height="34" /><span>IA.med</span></a><span>Um projeto IA.med</span></div>
+      <div class="footer-links"><a href="/mcps">Todos os conectores</a><a href={GITHUB_URL} target="_blank" rel="noopener">Código no GitHub <Icone nome="ne" t={14} /></a></div>
+    </div>
+    <p>Dados públicos da Anvisa, copiados pela IA.med. Não é fonte oficial: consulte sempre o registro no portal da Anvisa. Ferramenta de pesquisa, não é dispositivo médico.</p>
+  </footer>
 </Layout>
